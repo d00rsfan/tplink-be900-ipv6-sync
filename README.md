@@ -11,7 +11,7 @@ cargo build --release --locked
 install -m 600 .env.example .env
 ```
 
-Edit `.env` in the working directory. Replace the example values with your interface, router address, rule name, and local administrator password.
+Edit `.env` and replace the example values with your interface, router address, rule name, and local administrator password. For an extracted release, put `.env` beside `ipv6-watch` so it works from any directory. If there's no `.env` beside the executable, the program checks the working directory. This lets the build above use the project root's `.env` when run from there.
 
 | Setting | CLI option | Value |
 | --- | --- | --- |

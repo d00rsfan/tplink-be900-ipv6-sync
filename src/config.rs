@@ -1,6 +1,6 @@
 use std::{cell::OnceCell, collections::HashMap, env, io::ErrorKind, net::IpAddr, path::Path};
 
-pub const USAGE: &str = "Usage: ipv6-watch [--interface <NAME>] [--include-temporary] [--watch-only]\n       ipv6-watch <NAME> [--include-temporary]\n\nRouter options: --router-ip <IP> --rule-name <NAME> --router-password <PASSWORD>\nSettings are read from command-line options, environment variables, then .env.";
+pub const USAGE: &str = "Usage: ipv6-watch [--interface <NAME>] [--include-temporary] [--watch-only]\n       ipv6-watch <NAME> [--include-temporary]\n\nRouter options: --router-ip <IP> --rule-name <NAME> --router-password <PASSWORD>\nSettings are read from command-line options, environment variables, then .env.\nThe executable directory is checked first, followed by the working directory.";
 
 const INTERFACE: &str = "IPV6_SYNC_INTERFACE";
 const ROUTER_IP: &str = "IPV6_SYNC_ROUTER_IP";
@@ -84,7 +84,7 @@ impl Options {
         self.resolve_settings(|name| match env::var(name) {
             Ok(value) => Ok(Some(value)),
             Err(env::VarError::NotPresent) => file
-                .get_or_init(|| read_dotenv(Path::new(".env")))
+                .get_or_init(load_dotenv)
                 .as_ref()
                 .map(|settings| settings.get(name).cloned())
                 .map_err(Clone::clone),
@@ -131,17 +131,28 @@ impl Options {
     }
 }
 
-fn read_dotenv(path: &Path) -> Result<HashMap<String, String>, String> {
+fn load_dotenv() -> Result<HashMap<String, String>, String> {
+    if let Ok(executable) = env::current_exe()
+        && let Some(directory) = executable.parent()
+        && let Some(settings) = read_dotenv(&directory.join(".env"))?
+    {
+        return Ok(settings);
+    }
+    read_dotenv(Path::new(".env")).map(Option::unwrap_or_default)
+}
+
+fn read_dotenv(path: &Path) -> Result<Option<HashMap<String, String>>, String> {
     let variables = match dotenvy::from_path_iter(path) {
         Ok(variables) => variables,
         Err(dotenvy::Error::Io(error)) if error.kind() == ErrorKind::NotFound => {
-            return Ok(HashMap::new());
+            return Ok(None);
         }
         Err(_) => return Err("could not read .env".into()),
     };
-    variables
+    let settings = variables
         .collect::<Result<HashMap<_, _>, _>>()
-        .map_err(|_| "invalid .env syntax".into())
+        .map_err(|_| "invalid .env syntax".to_owned())?;
+    Ok(Some(settings))
 }
 
 #[cfg(test)]
