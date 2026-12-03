@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      RELEASE_ARCHIVE: ipv6-watch-linux-x86_64.tar.gz
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install OpenSSL build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libssl-dev pkg-config
+
+      - name: Test and build
+        run: |
+          cargo test --locked
+          cargo build --release --locked
+
+      - name: Package the release
+        run: |
+          staging_dir=$(mktemp -d)
+          trap 'rm -rf "$staging_dir"' EXIT
+          install -m 0755 target/release/ipv6-watch "$staging_dir/ipv6-watch"
+          install -m 0644 .env.example "$staging_dir/.env.example"
+          tar -czf "$RELEASE_ARCHIVE" --owner=0 --group=0 --numeric-owner \
+            -C "$staging_dir" ipv6-watch .env.example
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if assets=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); then
+            if ! grep -Fxq -- "$RELEASE_ARCHIVE" <<< "$assets"; then
+              gh release upload "$GITHUB_REF_NAME" "$RELEASE_ARCHIVE" --repo "$GITHUB_REPOSITORY"
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" "$RELEASE_ARCHIVE" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi

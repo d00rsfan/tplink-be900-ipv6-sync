@@ -1,0 +1,14 @@
+/target/
+/.env
+/.env.*
+!/.env.example
+/.envrc
+/.router-research/
+/ROUTER_UPDATE_LOG.txt
+/DEVELOPMENT_PLAN.md
+/.idea/
+*.har
+*.log
+*.pcap
+*.pcapng
+cookies.txt

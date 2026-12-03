@@ -1,0 +1,24 @@
+[package]
+name = "ipv6-watch"
+version = "0.1.0"
+edition = "2024"
+description = "Linux IPv6 firewall rule synchronizer for the TP-Link Archer BE900"
+license = "MIT"
+
+[dependencies]
+base64 = "0.22"
+chrono = { version = "0.4.42", default-features = false, features = ["clock"] }
+dotenvy = "0.15"
+futures-util = { version = "0.3.31", default-features = false, features = ["async-await", "std"] }
+hex = "0.4"
+openssl = "0.10"
+percent-encoding = "2"
+reqwest = { version = "0.12", default-features = false, features = ["cookies"] }
+rtnetlink = { version = "0.23.0", default-features = false, features = ["tokio_socket"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1.47.1", default-features = false, features = ["macros", "rt", "signal", "sync", "time"] }
+
+[profile.release]
+strip = true
+lto = "thin"
